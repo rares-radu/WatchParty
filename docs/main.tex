@@ -1,0 +1,157 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage[T1]{fontenc}
+\usepackage[margin=28mm]{geometry}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,filecolor=magenta,urlcolor=cyan,pdftitle={Watch Party Documentation},pdfpagemode=FullScreen}
+\setcounter{tocdepth}{1}
+\title{Watch Party\\[0.4em]\large Project Documentation}
+\author{Rareș Radu}
+\date{01.12.2026}
+
+\begin{document}
+\maketitle
+\begingroup
+	\hypersetup{hidelinks}
+	\tableofcontents
+\endgroup
+
+\chapter{Project Description and Purpose}
+Watch Party is a web app that allows multiples users to watch a movie at once and have it be synchronized between them. The source code is hosted at this \hyperlink{https://github.com/rares-radu/WatchParty}{GitHub repository}.
+
+\section{Summary}
+With the rise of the Internet, many people have made friends from other countries that they've never met in real life, and their only communication channel is online. Now what do you do when you want to watch a movie together? Previously, you had to verbally communicate to try to synchronize the playback, but not anymore! Watch Party lets you focus on the movie, and not on making sure that somebody doesn't see a critical part of the movie before the others.
+
+\section{Key features}
+\begin{itemize}
+	\item Creating a Watch Party room where clients have the playback synchronized between each other.
+	\item Joining a Watch Party room by invitation code.
+	\item Sending chat messages in the Watch Party room.
+\end{itemize}
+
+\section{Out of scope}
+\begin{itemize}
+	\item Creating a Watch Party room with custom media.
+	\item Creating a Watch Party room for TV shows.
+	\item Voice chat in the Watch Party room.
+	\item Account avatars.
+	\item Deleting an account.
+\end{itemize}
+
+\chapter{System Architecture}
+
+\section{High-level overview}
+Watch Party serves HTML pages and room data from a single PHP application. The browser submits forms to register, sign in, and create rooms. During movie search, JavaScript requests matching titles from the PHP backend, which queries The Movie Database (TMDB). Selecting a title creates a MySQL room record and opens a room page with an invitation code.
+
+Each room embeds an external video player. The host's browser sends playback changes to PHP, which saves the position and play/pause state in MySQL. Viewers periodically fetch that state so their players can follow the host. Room chat also uses periodic HTTP requests. Video travels directly from the player provider to each browser.
+
+\begin{figure}[ht]
+\centering
+\setlength{\unitlength}{1mm}
+\begin{picture}(142,43)
+\put(0,30){\framebox(40,11){Browser frontend}}
+\put(51,30){\framebox(40,11){PHP backend}}
+\put(102,30){\framebox(40,11){MySQL}}
+\put(40,37){\vector(1,0){11}}
+\put(51,34){\vector(-1,0){11}}
+\put(91,37){\vector(1,0){11}}
+\put(102,34){\vector(-1,0){11}}
+\put(20,30){\vector(0,-1){16}}
+\put(71,30){\vector(0,-1){16}}
+\put(0,3){\framebox(40,11){Embedded player}}
+\put(51,3){\framebox(40,11){TMDB search}}
+\end{picture}
+\caption{The browser requests video from the player provider. PHP handles movie searches, room updates, and database access.}
+\end{figure}
+
+\section{Components}
+\begin{description}
+\item[Frontend.] PHP templates render HTML. The CSS and plain JavaScript in \texttt{assets/} handle movie selection, account settings, room chat, and communication with the embedded player. \item[Backend.] PHP page handlers process form submissions and JSON requests. Shared code in \texttt{app/} manages sessions, authentication, account updates, and the PDO connection to MySQL. Composer supplies the TMDB client, dotenv loader, encryption, and one-time password libraries. \item[Data storage.] MySQL holds accounts, encrypted two-factor secrets, login attempt counters, room ownership, messages, and playback state. The local startup scripts store PHP sessions in \texttt{.runtime/}. TMDB hosts poster images and frameXTV provides the player.
+\end{description}
+
+\section{API and integrations}
+The following routes are relative to the application root. The room code identifies the room on all room-specific reads and updates.
+\begin{description}
+	\item[\texttt{GET /movie-search.php?query=...}] Returns matching TMDB titles and poster information for a signed-in client.
+	\item[\texttt{POST /create-room.php}] Creates a room for the signed-in client from the selected movie and redirects to its page.
+	\item[\texttt{GET /room.php?code=...}] Opens the player and chat for anyone with a valid invite code.
+	\item[\texttt{/chat.php?code=...}] GET reads room messages. POST adds a message from a signed-in client.
+	\item[\texttt{/playback.php?code=...}] GET reads the host's playback state. POST updates it for the room owner.
+\end{description}
+
+\section{Security and privacy}
+Email and password authentication uses bcrypt password hashes and cookie-based PHP sessions. State-changing forms include a CSRF token. Users can enable authenticator codes as a second factor. The server encrypts the authenticator secret with a key from the environment file. Anyone holding an invitation code can watch and read the room's chat. Participants must sign in to post, and only the owner can change shared playback. Movie searches go to TMDB through PHP, keeping the API credential on the server.
+
+\chapter{Installation Instructions}
+
+\section{Prerequisites}
+Use Windows with PowerShell, or Linux or macOS with Bash. Install Git, Composer 2, PHP, and a MySQL server and client. Enable the PDO MySQL driver, Fileinfo, cURL, OpenSSL, and the extensions required by Composer. Have a TMDB API credential available for movie search. The browser needs JavaScript and network access to the poster and player providers.
+
+\section{Clone and install dependencies}
+Run these commands from the directory where you want the checkout.
+\begin{verbatim}
+git clone https://github.com/rares-radu/WatchParty.git
+cd WatchParty
+composer install
+composer check-platform-reqs
+\end{verbatim}
+
+\section{Environment variables}
+Copy \texttt{.env.example} to \texttt{.env} in the repository root. Use \verb|Copy-Item .env.example .env| in PowerShell, \verb|copy .env.example .env| in a Command shell or \verb|cp .env.example .env| in Bash. Set all seven values in the copy.
+\begin{description}
+	\item[\texttt{WATCHPARTY\_HOST}] MySQL hostname, typically \texttt{127.0.0.1}.
+	\item[\texttt{WATCHPARTY\_PORT}] MySQL port, typically \texttt{3306}.
+	\item[\texttt{WATCHPARTY\_DATABASE}] Database name. The supplied schema creates \texttt{watch\_party}.
+	\item[\texttt{WATCHPARTY\_DATABASE\_USERNAME}] MySQL account used by PHP.
+	\item[\texttt{WATCHPARTY\_DATABASE\_PASSWORD}] Password for that account.
+	\item[\texttt{TMDB\_API\_KEY}] TMDB credential used by the server's search client.
+	\item[\texttt{WATCHPARTY\_TOTP\_KEY}] Base64-encoded 32-byte encryption key. Generate it once with the following command and keep the same value across deployments so existing authenticator secrets remain readable.
+\end{description}
+\begin{verbatim}
+php -r "echo base64_encode( random_bytes( 32 ) );"
+\end{verbatim}
+
+\section{Initialize the database and start PHP}
+From the repository root, open the MySQL client using an account with permission to create databases and tables.
+\begin{verbatim}
+mysql -u root -p
+\end{verbatim}
+At the MySQL prompt, run the schema script.
+\begin{verbatim}
+SOURCE database/schema.sql
+\end{verbatim}
+Grant the application account configured in \texttt{.env} permission to read, insert, update, and delete records in \texttt{watch\_party}. Exit the MySQL client. For local use, start one of the following launchers from the repository root.
+
+\paragraph{Windows (PowerShell or Command shell)}
+\begin{verbatim}
+.\start.ps1 -IpAddress 127.0.0.1
+\end{verbatim}
+\paragraph{Linux or macOS (Bash)}
+\begin{verbatim}
+./start.sh 8000 127.0.0.1
+\end{verbatim}
+Visit \url{http://localhost:8000} in your browser. The launchers run PHP's development server using \texttt{router.php} on port 8000 by default. The examples bind to the local machine. Without arguments, the launchers listen on all interfaces.
+
+\section{Frontend setup and delivery}
+The same PHP server delivers the frontend. Opening the home page loads the styles and scripts from \texttt{assets/}. JavaScript uses relative endpoint URLs on that origin, so there is no API base URL to configure. The frontend has no separate package installation, development server, or production build step. Deploy its assets alongside the PHP pages.
+
+\chapter{User Manual}
+\section{Getting started}
+This guide is for hosts creating watch parties and viewers joining by invitation. To host your first room:
+\begin{enumerate}
+	\item Open the home page and register with a name, email address, and password, or log in to an existing account. Registration signs you in.
+	\item Enter a movie title in the search box. Select the matching result to create a room. Check the movie title at the top of the room page.
+	\item Copy the 24-character invite code beneath the title and share it with your viewers.
+	\item Ask a viewer to paste the code into the invite field on the home page and select \emph{Join room}. A guest can join without an account.
+	\item Start the movie in your player. Pause or seek as the host to update everyone's playback. Signed-in clients can type in \emph{Room chat} and select \emph{Send}.
+\end{enumerate}
+
+\section{Feature walkthrough}
+\paragraph{Catch up with the host.}
+If your video falls behind, select \emph{Resync playback} beneath the player. Your browser requests the host's latest position and play/pause state. If the browser requires a click to start video, press play in the embedded player.
+
+\paragraph{Chat during the movie.}
+Open the room while signed in, enter a message of up to 1000 characters, and select \emph{Send}. The message appears in the room chat as participants' browsers refresh the conversation. Guests can follow along and must sign in to reply.
+
+\paragraph{Enable two-factor authentication.}
+On the home page, open the account menu and select \emph{Settings}. Enter your current password and select \emph{Set up two-factor authentication}. Add the displayed secret to your authenticator app, enter its six-digit code, and select \emph{Enable two-factor authentication}. Future logins require a current code along with your password.
+\end{document}

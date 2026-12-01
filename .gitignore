@@ -96,5 +96,9 @@ config.local.php
 # Unit tests
 tests/
 
+# Generated pdfLaTeX files
+docs/*
+!docs/main.tex
+
 # Environment file
 .env
