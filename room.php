@@ -53,13 +53,13 @@ session_write_close();
                 <p class="muted">Friends can enter this code on the home page without signing up.</p>
             </div>
             <div class="room-view">
-                <iframe id="room-player" class="movie-player" src="https://framextv.xyz/embed/<?= ( int )$room[ "tmdb_id" ] ?>"
+                <iframe id="room-player" class="movie-player" src="https://framextv.cc/embed/<?= ( int )$room[ "tmdb_id" ] ?>"
                     data-code="<?= htmlspecialchars( $code, ENT_QUOTES, "UTF-8" ) ?>"
                     data-owner="<?= $is_owner ? "1" : "0" ?>"
                     data-csrf="<?= $is_owner ? htmlspecialchars( $_SESSION[ "csrf" ], ENT_QUOTES, "UTF-8" ) : "" ?>"
                     title="<?= htmlspecialchars( $room[ "movie_title" ], ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8" ) ?> player"
                     allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-                    allowfullscreen referrerpolicy="no-referrer"></iframe>
+                    referrerpolicy="no-referrer"></iframe>
                 <aside class="room-chat" aria-labelledby="chat-heading">
                     <h2 id="chat-heading">Room chat</h2>
                     <div id="chat-messages" role="log" aria-label="Chat messages" tabindex="0"></div>
